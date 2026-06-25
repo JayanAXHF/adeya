@@ -25,7 +25,6 @@ async fn main() -> Result<()> {
 
     let args = Cli::parse();
 
-    // Initialise structured logging to a file (not stderr — ratatui owns stderr).
     let log_level = args.log_level;
     let logging_config = LoggingConfig::new(log_level);
     logging::init(logging_config)?;
