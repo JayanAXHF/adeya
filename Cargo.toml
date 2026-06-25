@@ -1,0 +1,51 @@
+[package]
+name        = "adeya"
+version     = "0.1.0"
+edition     = "2021"
+description = "A TUI browser and downloader for open-source licenses"
+
+[[bin]]
+name = "adeya"
+path = "src/main.rs"
+
+[dependencies]
+# TUI
+ratatui    = "0.29"
+crossterm  = { version = "0.28", features = ["event-stream"] }
+
+# Async runtime & channels
+tokio      = { version = "1", features = ["full"] }
+tokio-util = "0.7"
+futures    = "0.3"
+bytes      = "1"
+
+# Serialisation
+serde      = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Error handling
+color-eyre = "0.6"
+thiserror  = "2"
+
+# Logging
+tracing            = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# CLI
+clap = { version = "4", features = ["derive"] }
+
+# Enum utilities (Display, EnumIter)
+strum        = { version = "0.26", features = ["derive"] }
+strum_macros = "0.26"
+
+# Fuzzy search (skeleton only — no logic in this plan)
+fuzzy-matcher = "0.3"
+
+# Token storage (mirrors gitv pattern)
+keyring = { version = "3", features = ["sync-secret-service"] }
+octocrab = "0.53.1"
+
+[profile.release]
+opt-level = 3
+lto       = true
+strip     = true
