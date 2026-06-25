@@ -15,7 +15,7 @@ mod tui;
 use cli::Cli;
 use config::Config;
 
-use crate::{auth::AuthProvider, logging::LoggingConfig};
+use crate::{auth::AuthProvider, config::ConfigLoadOpt, logging::LoggingConfig};
 
 pub const APP_NAME: &str = env!("CARGO_PKG_NAME");
 
@@ -37,7 +37,8 @@ async fn main() -> Result<()> {
         return Ok(());
     }
 
-    let config = Config::load()?;
+    let cfg_load_opt = ConfigLoadOpt::new(&args)?;
+    let config = Config::load(cfg_load_opt)?;
     let mut app = app::App::new(config)?;
     app.run().await?;
 

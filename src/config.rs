@@ -5,8 +5,11 @@ use std::{env, fs::File, io::Read, path::PathBuf, sync::LazyLock};
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    auth::AuthProvider,
+    auth::{self, AuthProvider},
+    cli::Cli,
+    error::AppError,
     logging::{project_directory, PROJECT_NAME},
+    APP_NAME,
 };
 
 /// Application configuration.
@@ -42,16 +45,45 @@ impl Config {
     ) -> color_eyre::Result<Self> {
         let token = token_source.get_token()?;
         let mut cfg_raw = String::new();
-        File::open(cfg_file.unwrap_or_else(get_config_dir))?.read_to_string(&mut cfg_raw)?;
+        let Ok(mut cfg_file) = File::open(cfg_file.unwrap_or_else(|| {
+            let dir = get_config_dir();
+            dir.join("config.toml")
+        })) else {
+            return Ok(Config {
+                github_token: Some(token),
+                ..Default::default()
+            });
+        };
+
+        cfg_file.read_to_string(&mut cfg_raw)?;
         let mut cfg: Config = toml::from_str(&cfg_raw)?;
         cfg.github_token = Some(token);
         Ok(cfg)
     }
 }
 
-pub struct ConfigLoadOpt<'a> {
-    token_source: &'a dyn AuthProvider,
+pub struct ConfigLoadOpt {
+    token_source: Box<dyn AuthProvider>,
     cfg_file: Option<PathBuf>,
+}
+
+impl ConfigLoadOpt {
+    pub fn new(
+        Cli {
+            env_token,
+            config_file,
+            ..
+        }: &Cli,
+    ) -> Result<Self, AppError> {
+        let provider = match env_token {
+            true => Box::new(auth::env::EnvAuth) as Box<dyn AuthProvider>,
+            false => Box::new(auth::keyring::KeyringAuth::new(APP_NAME)?) as Box<dyn AuthProvider>,
+        };
+        Ok(Self {
+            token_source: provider,
+            cfg_file: config_file.clone(),
+        })
+    }
 }
 
 pub static CONFIG_FOLDER: LazyLock<Option<PathBuf>> = LazyLock::new(|| {

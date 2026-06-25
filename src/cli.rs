@@ -1,4 +1,4 @@
-use std::{fmt::Display, str::FromStr};
+use std::{fmt::Display, path::PathBuf, str::FromStr};
 
 use clap::{ArgAction, Parser};
 use tracing_subscriber::filter::{self, Directive};
@@ -19,9 +19,12 @@ pub struct Cli {
     /// Store a new GitHub token in the system keyring and exit.
     #[arg(short = 's', long, value_name = "TOKEN")]
     pub set_token: Option<String>,
+
+    #[arg(long)]
+    pub config_file: Option<PathBuf>,
 }
 
-#[derive(clap::ValueEnum, Clone, Debug)]
+#[derive(clap::ValueEnum, Clone, Debug, Copy)]
 pub enum LogLevel {
     Trace,
     Debug,

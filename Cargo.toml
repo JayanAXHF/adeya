@@ -41,7 +41,7 @@ strum_macros = "0.26"
 fuzzy-matcher = "0.3"
 
 # Token storage (mirrors gitv pattern)
-keyring = { version = "3", features = ["sync-secret-service"] }
+keyring = { version = "3", features = ["apple-native", "linux-native", "sync-secret-service", "windows-native"] }
 octocrab = "0.53.1"
 directories = "6.0.0"
 toml = "1.1.2"
