@@ -17,7 +17,7 @@ pub enum AppError {
     Keyring(#[from] keyring::Error),
 
     #[error("{0}")]
-    Other(String),
+    Other(#[from] color_eyre::Report),
 }
 
 pub type Result<T> = std::result::Result<T, AppError>;

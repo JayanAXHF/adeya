@@ -17,7 +17,6 @@ crossterm  = { version = "0.28", features = ["event-stream"] }
 tokio      = { version = "1", features = ["full"] }
 tokio-util = "0.7"
 futures    = "0.3"
-bytes      = "1"
 
 # Serialisation
 serde      = { version = "1", features = ["derive"] }
@@ -44,6 +43,7 @@ fuzzy-matcher = "0.3"
 # Token storage (mirrors gitv pattern)
 keyring = { version = "3", features = ["sync-secret-service"] }
 octocrab = "0.53.1"
+directories = "6.0.0"
 
 [profile.release]
 opt-level = 3

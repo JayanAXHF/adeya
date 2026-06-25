@@ -4,14 +4,20 @@ use color_eyre::Result;
 mod action;
 mod api;
 mod app;
+mod auth;
 mod cli;
 mod components;
 mod config;
 mod error;
+mod logging;
 mod tui;
 
 use cli::Cli;
 use config::Config;
+
+use crate::{auth::AuthProvider, logging::LoggingConfig};
+
+pub const APP_NAME: &str = env!("CARGO_PKG_NAME");
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -20,13 +26,16 @@ async fn main() -> Result<()> {
     let args = Cli::parse();
 
     // Initialise structured logging to a file (not stderr — ratatui owns stderr).
-    // TODO: set up tracing-subscriber with env-filter and a rolling file appender.
-    let _ = &args.log_level;
+    let log_level = args.log_level;
+    let logging_config = LoggingConfig::new(log_level);
+    logging::init(logging_config)?;
 
     // Handle --set-token early exit.
-    if let Some(_token) = &args.set_token {
-        // TODO: store token in keyring and exit
-        todo!("store token and exit");
+    if let Some(token) = &args.set_token {
+        let auth = crate::auth::keyring::KeyringAuth::new(APP_NAME)?;
+
+        auth.set_token(token)?;
+        return Ok(());
     }
 
     let config = Config::load()?;
