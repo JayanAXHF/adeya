@@ -38,7 +38,7 @@ impl Component for StatusBar {
         Ok(())
     }
 
-    fn update(&mut self, action: Action) -> Result<Option<Action>> {
+    fn update(&mut self, action: &Action) -> Result<Option<Action>> {
         // TODO: handle FetchLicenses -> set loading=true, LicensesLoaded -> loading=false
         // TODO: handle Error -> display message
         let _ = action;

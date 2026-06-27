@@ -3,7 +3,8 @@
 use std::time::Duration;
 
 use color_eyre::Result;
-use crossterm::{
+use futures::{FutureExt, StreamExt};
+use ratatui::crossterm::{
     event::{
         self, DisableMouseCapture, EnableMouseCapture, Event as CrosstermEvent, EventStream,
         KeyEvent, MouseEvent,
@@ -11,7 +12,6 @@ use crossterm::{
     execute,
     terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen},
 };
-use futures::{FutureExt, StreamExt};
 use ratatui::{backend::CrosstermBackend, Terminal};
 use tokio::{
     select,
@@ -19,6 +19,7 @@ use tokio::{
     task::JoinHandle,
     time::{interval, Interval},
 };
+use tokio_util::sync::CancellationToken;
 
 pub type Tui = Terminal<CrosstermBackend<std::io::Stderr>>;
 
@@ -49,25 +50,23 @@ pub struct EventHandler {
     sender: UnboundedSender<Event>,
     receiver: UnboundedReceiver<Event>,
     task: JoinHandle<Result<()>>,
+    ctok: CancellationToken,
 }
 
 impl EventHandler {
     /// Spawn the crossterm event-reader loop. Fires `Tick` and `Render` at their
     /// configured rates and forwards all crossterm events.
-    pub fn new(tick_rate: u64, frame_rate: u64) -> Self {
+    pub fn new(tick_rate: u64, frame_rate: u64, ctok: CancellationToken) -> Self {
         let (sender, receiver) = mpsc::unbounded_channel();
         let tx = sender.clone();
-        // TODO: spawn a tokio task that selects over:
-        //   - a tick interval (Duration::from_millis(tick_rate))
-        //   - a render interval (Duration::from_millis(frame_rate))
-        //   - EventStream::new() for crossterm events
-        // For now, return a placeholder handle.
+        let cancel = ctok.clone();
         let task = tokio::spawn(async move {
             let mut tick_interval = interval(Duration::from_millis(tick_rate));
             let mut frame_interval = interval(Duration::from_millis(frame_rate));
             let mut event_stream = EventStream::new();
             loop {
                 let event = select! {
+                    _ = cancel.cancelled() => break,
                     _ = tick_interval.tick() => Event::Tick,
                     _ = frame_interval.tick() => Event::Render,
                     kevent = event_stream.next().fuse() => {
@@ -96,6 +95,7 @@ impl EventHandler {
             sender,
             receiver,
             task,
+            ctok,
         }
     }
 

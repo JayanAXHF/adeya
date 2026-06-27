@@ -40,7 +40,7 @@ pub enum Action {
     SearchSubmit,
 
     // ── API ─────────────────────────────────────────────────────────────────
-    /// Trigger a fetch of the full license list from GitHub GraphQL.
+    /// Trigger a fetch of the full license list from the API sources.
     FetchLicenses,
     /// Payload delivered by the async task once the list has been fetched.
     LicensesLoaded(Vec<License>),

@@ -1,8 +1,13 @@
 #![allow(dead_code, unused_imports)]
 
-use color_eyre::Result;
+use std::sync::Arc;
+
+use color_eyre::{eyre, Result};
+use ratatui::crossterm::event::{KeyEvent, KeyEventKind};
 use ratatui::layout::Size;
 use tokio::sync::mpsc::{self, UnboundedReceiver, UnboundedSender};
+use tokio_util::sync::CancellationToken;
+use tracing::info;
 
 use crate::{
     action::Action,
@@ -12,7 +17,8 @@ use crate::{
         status_bar::StatusBar, Component,
     },
     config::Config,
-    tui::{self, EventHandler, Tui},
+    ct_event,
+    tui::{self, Event, EventHandler, Tui},
 };
 
 // Convenience macro to iterate a heterogeneous list of &mut dyn Component.
@@ -27,7 +33,7 @@ macro_rules! component_list_mut {
 
 pub struct App {
     config: Config,
-    client: GithubClient,
+    client: Arc<GithubClient>,
 
     // Action channel — shared with all components.
     action_tx: UnboundedSender<Action>,
@@ -68,7 +74,7 @@ impl App {
 
         Ok(Self {
             config,
-            client,
+            client: Arc::new(client),
             action_tx,
             action_rx,
             browser,
@@ -84,7 +90,12 @@ impl App {
     /// Main entry point — runs the event loop until the user quits.
     pub async fn run(&mut self) -> Result<()> {
         let mut terminal = tui::init()?;
-        let _events = EventHandler::new(self.config.tick_rate, self.config.frame_rate);
+        let cancel_token = CancellationToken::new();
+        let mut events = EventHandler::new(
+            self.config.tick_rate,
+            self.config.frame_rate,
+            cancel_token.clone(),
+        );
         let size = terminal.size()?;
         let init_size = Size::new(size.width, size.height);
 
@@ -100,25 +111,84 @@ impl App {
             component.init(init_size)?;
         }
 
-        // Trigger initial license fetch.
         let _ = self.action_tx.send(Action::FetchLicenses);
 
         // Main loop.
         loop {
-            // 1. Poll for a crossterm event, convert it to an Action via components.
-            // TODO: let event = events.next().await?;
-            // TODO: for each component, call handle_events(Some(event.clone()))
-            //       and send any returned Action into action_tx.
+            let event = events.next().await?;
+            if let Event::Render = event {
+                self.action_tx.send(Action::Render)?;
+            }
+            for component in component_list_mut!(
+                self.browser,
+                self.detail,
+                self.search,
+                self.help,
+                self.current_license,
+                self.status_bar
+            ) {
+                if let Some(action) = component.handle_events(Some(event.clone()))? {
+                    self.action_tx.send(action)?;
+                }
+            }
+            if let Some(action) = self.handle_event(event)? {
+                self.action_tx.send(action)?;
+            }
 
             // 2. Drain the action channel.
-            // TODO: while let Ok(action) = self.action_rx.try_recv() { ... }
+            while let Ok(action) = self.action_rx.try_recv() {
+                info!(?action);
+                use Action::*;
+                for component in component_list_mut!(
+                    self.browser,
+                    self.detail,
+                    self.search,
+                    self.help,
+                    self.current_license,
+                    self.status_bar
+                ) {
+                    if let Some(action) = component.update(&action)? {
+                        self.action_tx.send(action)?;
+                    }
+                }
+                match action {
+                    Render => {
+                        terminal.draw(|f| self.render(f))?;
+                    }
+                    FetchLicenses => {
+                        let action_tx = self.action_tx.clone();
+                        let client = self.client.clone();
+                        tokio::spawn(async move {
+                            let licenses = client.fetch_all_licenses().await?;
+                            action_tx.send(LicensesLoaded(licenses))?;
+                            eyre::Ok(())
+                        });
+                    }
+                    FetchLicense(query) => {
+                        let action_tx = self.action_tx.clone();
+                        let client = self.client.clone();
 
-            // 3. Dispatch Action::FetchLicenses / Action::FetchLicense to the async client,
-            //    spawning tokio tasks that send LicensesLoaded / LicenseLoaded back.
-
-            // 4. On Action::Render, call terminal.draw(|f| self.render(f)).
+                        tokio::spawn(async move {
+                            let license = client.fetch_license(&query).await?;
+                            match license {
+                                Some(license) => {
+                                    action_tx.send(LicenseLoaded(license))?;
+                                }
+                                None => {
+                                    action_tx
+                                        .send(Error(format!("License {query} does not exist")))?;
+                                }
+                            }
+                            eyre::Ok(())
+                        });
+                    }
+                    Quit => self.should_quit = true,
+                    _ => {}
+                };
+            }
 
             if self.should_quit {
+                cancel_token.cancel();
                 break;
             }
         }
@@ -129,7 +199,30 @@ impl App {
 
     /// Draw all components into the current frame.
     fn render(&mut self, frame: &mut ratatui::Frame) {
-        // TODO: compute layout areas and call each component's draw()
-        let _ = frame;
+        for component in component_list_mut!(
+            self.browser,
+            self.detail,
+            self.search,
+            self.help,
+            self.current_license,
+            self.status_bar
+        ) {
+            if let Err(e) = component.draw(frame, frame.area()) {
+                let _ = self.action_tx.send(Action::Error(e.to_string()));
+            }
+        }
+    }
+
+    fn handle_event(&mut self, event: Event) -> Result<Option<Action>> {
+        let result = match event {
+            Event::Key(k) if k.kind == KeyEventKind::Press => {
+                match ratatui::crossterm::event::Event::Key(k) {
+                    ct_event!(key press CONTROL-'c') => Some(Action::Quit),
+                    _ => None,
+                }
+            }
+            _ => None,
+        };
+        Ok(result)
     }
 }

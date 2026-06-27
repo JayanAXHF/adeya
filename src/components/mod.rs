@@ -60,7 +60,7 @@ pub trait Component {
     }
 
     /// Receive an `Action` and update internal state. May return a follow-up action.
-    fn update(&mut self, action: Action) -> Result<Option<Action>> {
+    fn update(&mut self, action: &Action) -> Result<Option<Action>> {
         let _ = action;
         Ok(None)
     }

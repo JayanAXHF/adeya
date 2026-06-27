@@ -36,7 +36,7 @@ impl Component for Help {
         Ok(())
     }
 
-    fn update(&mut self, action: Action) -> Result<Option<Action>> {
+    fn update(&mut self, action: &Action) -> Result<Option<Action>> {
         // TODO: handle ToggleHelp
         let _ = action;
         Ok(None)

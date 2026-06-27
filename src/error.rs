@@ -10,6 +10,9 @@ pub enum AppError {
     #[error("GitHub API error: {0}")]
     Octocrab(#[from] octocrab::Error),
 
+    #[error("HTTP error: {0}")]
+    Reqwest(#[from] reqwest::Error),
+
     #[error("JSON error: {0}")]
     Json(#[from] serde_json::Error),
 

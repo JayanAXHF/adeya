@@ -39,7 +39,7 @@ impl Component for SearchBar {
         Ok(())
     }
 
-    fn update(&mut self, action: Action) -> Result<Option<Action>> {
+    fn update(&mut self, action: &Action) -> Result<Option<Action>> {
         // TODO: handle ToggleSearch, SearchInput, SearchClear, SearchSubmit
         let _ = action;
         Ok(None)

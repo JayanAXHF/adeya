@@ -10,6 +10,7 @@ mod components;
 mod config;
 mod error;
 mod logging;
+mod macros;
 mod tui;
 
 use cli::Cli;
